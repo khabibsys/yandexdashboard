@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İstifadəçi Hesabatı — İdarə paneli</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #111827;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --accent: #22d3ee;
+    --ok: #34d399;
+    --bad: #f87171;
+    --chip: #1f2937;
+    --btn: #1e293b;
+    --btn-hover: #0b1220;
+    --border: #1f2937;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, "Helvetica Neue", Arial, "Apple Color Emoji","Segoe UI Emoji";
+    padding: 24px;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  header h1 { margin: 0 0 8px; font-size: 28px; }
+  header p { margin: 0 0 24px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; }
+  .card { background: var(--card); border-radius: 16px; padding: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .metric { font-size: 13px; color: var(--muted); }
+  .value { font-size: 28px; margin-top: 4px; }
+  .value.bad { color: var(--bad); }
+  .value.ok { color: var(--ok); }
+
+  .controls { margin: 20px 0; display: flex; gap: 12px; flex-wrap: wrap; }
+  input[type="search"], select {
+    background: #0b1220; border: 1px solid var(--border); color: var(--text);
+    border-radius: 12px; padding: 10px 12px; outline: none;
+  }
+  input[type="search"] { width: 280px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { text-align: left; font-weight: 600; color: var(--muted); padding: 12px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--card); z-index: 1; }
+  tbody td { padding: 12px; border-bottom: 1px dashed var(--border); vertical-align: middle; }
+
+  .chip { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--chip); color: var(--text); font-size: 12px; }
+  .chip.blocked { background: #3f1f23; color: #fecaca; }
+  .chip.active { background: #15342b; color: #bbf7d0; }
+
+  .btn {
+    background: var(--btn); color: var(--text); border: 1px solid var(--border);
+    border-radius: 12px; padding: 8px 12px; cursor: pointer;
+  }
+  .btn:hover { background: var(--btn-hover); }
+  .btn.small { padding: 6px 10px; font-size: 13px; }
+  .btn.ghost { background: transparent; }
+
+  .pwbox { display:flex; gap:8px; align-items:center; }
+  .pwbox input[type="password"], .pwbox input[type="text"] {
+    background:#0b1220; border:1px solid var(--border); color:var(--text);
+    border-radius:10px; padding:8px 10px; width: 180px;
+  }
+
+  .eye {
+    cursor: pointer; display: inline-flex; vertical-align: middle; border:1px solid var(--border);
+    border-radius:10px; padding:6px; background:var(--btn);
+  }
+  .eye svg { width: 18px; height: 18px; color: var(--muted); }
+
+  .footer { color: var(--muted); margin-top: 20px; font-size: 13px; display:flex; justify-content:space-between; flex-wrap:wrap; }
+
+  .badge { font-size:12px; color:var(--muted); }
+  
+  .yandex-login { margin: 20px 0; padding: 15px; background: #1e293b; border-radius: 12px; text-align: center; }
+  .yandex-login button { background: #FFCC00; color: #000; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+  .yandex-login button:hover { background: #FFD633; }
+  .user-info { display: flex; align-items: center; gap: 10px; margin: 20px 0; }
+  .user-avatar { width: 40px; height: 40px; border-radius: 50%; }
+  .logout-btn { background: #f87171 !important; color: white !important; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1><span style="color: #34d399;">İstifadəçi Hesabatı</span> — idarə paneli</h1>
+      <div>Created & integrated by <b><span style="color:#34d399;">Khabib</span></b></div><br>
+    </header>
+
+    <!-- Yandex Login Section -->
+    <div id="yandexAuthContainer" class="yandex-login">
+      <p>Panelə daxil olmaq üçün Yandex ilə əlaqələndirin</p>
+      <button id="yandexLoginBtn">Yandex ilə daxil ol</button>
+    </div>
+
+    <div id="userInfoContainer" class="user-info" style="display: none;">
+      <img id="userAvatar" class="user-avatar" src="" alt="User Avatar">
+      <div>
+        <div id="userName"></div>
+        <div id="userEmail" style="font-size: 14px; color: var(--muted);"></div>
+      </div>
+      <button id="logoutBtn" class="btn logout-btn">Çıxış</button>
+    </div>
+
+    <section class="grid" id="stats">
+      <div class="card">
+        <div class="metric">Cəmi istifadəçi</div>
+        <div class="value" id="total">–</div>
+      </div>
+      <div class="card">
+        <div class="metric">Bloklanmış</div>
+        <div class="value bad" id="blocked">–</div>
+      </div>
+      <div class="card">
+        <div class="metric">Aktiv (bloklanmamış)</div>
+        <div class="value ok" id="active">–</div>
+      </div>
+      <div class="card">
+        <div class="metric">Bloklanma faizi</div>
+        <div class="value bad" id="blockedPct">–</div>
+      </div>
+    </section>
+
+    <div class="controls">
+      <input id="q" type="search" placeholder="Axtarış: ad və ya istifadəçi adı..." />
+      <select id="status">
+        <option value="">Status: hamısı</option>
+        <option value="Blocked">Yalnız bloklanmış</option>
+        <option value="Active">Yalnız aktiv</option>
+      </select>
+      <select id="role">
+        <option value="">Rol: hamısı</option>
+        <option value="IT Support">IT Support</option>
+        <option value="Muhasib">Muhasib</option>
+        <option value="Information Technology">Information Technology</option>
+      </select>
+      <button class="btn" id="clear">Süzgəcləri sıfırla</button>
+      <button class="btn ghost" id="resetLocal">Yerli yaddaşı təmizlə</button>
+      <button class="btn" id="syncData" style="display: none;">Yandex-dən məlumatları sinxronlaşdır</button>
+    </div>
+
+    <div class="card">
+      <table id="t">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Ad, Soyad</th>
+            <th>İstifadəçi adı</th>
+            <th>Rol</th>
+            <th>Status</th>
+            <th>Şifrə</th>
+            <th>Əməliyyatlar</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="footer">
+      <div>Prepared & upgraded by <b><span style="color:#34d399;">KHABİB</span></b></div>
+    </div>
+  </div>
+
+<script>
+// Yandex OAuth konfiqurasiyası
+const YANDEX_CLIENT_ID = 'a00c8b3849434fcd8e0e5a6c6c248dd7';
+const YANDEX_REDIRECT_URI = 'https://oauth.yandex.com/verification_code';
+
+// Yerli saxlama üçün konstantlar
+const STORAGE_KEY = "user_overrides_v1";
+const YANDEX_TOKEN_KEY = "yandex_oauth_token";
+const YANDEX_USER_KEY = "yandex_user_info";
+
+// Köməkçi funksiyalar
+function loadOverrides() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveOverrides(map) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+}
+
+function getYandexToken() {
+  return localStorage.getItem(YANDEX_TOKEN_KEY);
+}
+
+function saveYandexToken(token) {
+  localStorage.setItem(YANDEX_TOKEN_KEY, token);
+}
+
+function getYandexUserInfo() {
+  try {
+    return JSON.parse(localStorage.getItem(YANDEX_USER_KEY)) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveYandexUserInfo(userInfo) {
+  localStorage.setItem(YANDEX_USER_KEY, JSON.stringify(userInfo));
+}
+
+function clearYandexAuth() {
+  localStorage.removeItem(YANDEX_TOKEN_KEY);
+  localStorage.removeItem(YANDEX_USER_KEY);
+}
+
+// Yandex OAuth ilə əlaqəli funksiyalar
+function initYandexOAuth() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const code = urlParams.get('code');
+  
+  if (code) {
+    // Əgər URL-də kod varsa, token üçün müraciət et
+    exchangeCodeForToken(code);
+  } else if (getYandexToken()) {
+    // Əgər token varsa, istifadəçi məlumatlarını yüklə
+    const userInfo = getYandexUserInfo();
+    if (userInfo) {
+      showUserInfo(userInfo);
+      loadUserData();
+    } else {
+      fetchUserInfo();
+    }
+  }
+}
+
+function exchangeCodeForToken(code) {
+  // Bu nümunə üçün, birbaşa frontend-dən token ala bilmərik
+  // Əsl tətbiqdə bu backend-də həll edilməlidir
+  alert('Token mübadiləsi backend tərəfində həyata keçirilməlidir. Demo üçün manual token əlavə edin.');
+  
+  // Demo məqsədilə - manual token əlavə etmək imkanı
+  const demoToken = prompt("Demo üçün Yandex token daxil edin (əsl tətbiqdə avtomatik alınacaq):");
+  if (demoToken) {
+    saveYandexToken(demoToken);
+    fetchUserInfo();
+    
+    // URL-dən kodu sil
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+}
+
+async function fetchUserInfo() {
+  const token = getYandexToken();
+  if (!token) return;
+  
+  try {
+    // Yandex API-dən istifadəçi məlumatlarını almaq
+    const response = await fetch('https://login.yandex.ru/info?format=json', {
+      headers: {
+        'Authorization': `OAuth ${token}`
+      }
+    });
+    
+    if (response.ok) {
+      const userInfo = await response.json();
+      saveYandexUserInfo(userInfo);
+      showUserInfo(userInfo);
+      loadUserData();
+    } else {
+      console.error('İstifadəçi məlumatları alınarkən xəta:', response.status);
+      alert('İstifadəçi məlumatları alınarkən xəta baş verdi. Token etibarsız ola bilər.');
+      clearYandexAuth();
+      showLoginButton();
+    }
+  } catch (error) {
+    console.error('Xəta:', error);
+    alert('Xəta baş verdi: ' + error.message);
+  }
+}
+
+function showUserInfo(userInfo) {
+  document.getElementById('yandexAuthContainer').style.display = 'none';
+  document.getElementById('userInfoContainer').style.display = 'flex';
+  document.getElementById('syncData').style.display = 'inline-block';
+  
+  document.getElementById('userName').textContent = 
+    `${userInfo.first_name} ${userInfo.last_name}` || userInfo.display_name || 'Yandex İstifadəçi';
+  document.getElementById('userEmail').textContent = userInfo.default_email || 'Email mövcud deyil';
+  
+  // Avatar şəkli
+  if (userInfo.default_avatar_id) {
+    document.getElementById('userAvatar').src = `https://avatars.yandex.net/get-yapic/${userInfo.default_avatar_id}/islands-200`;
+  }
+}
+
+function showLoginButton() {
+  document.getElementById('yandexAuthContainer').style.display = 'block';
+  document.getElementById('userInfoContainer').style.display = 'none';
+  document.getElementById('syncData').style.display = 'none';
+}
+
+function yandexLogin() {
+  // Yandex OAuth URL yaradın
+  const authUrl = `https://oauth.yandex.com/authorize?response_type=code&client_id=${YANDEX_CLIENT_ID}&redirect_uri=${encodeURIComponent(window.location.href)}`;
+  window.location.href = authUrl;
+}
+
+function logout() {
+  clearYandexAuth();
+  showLoginButton();
+  clearUserData();
+}
+
+// Məlumatların hazırlanması
+const overrides = loadOverrides();
+let data = [];
+
+// API-dən məlumatları gətirmək
+async function loadUserData() {
+  try {
+    // Burada Yandex API-dən və ya digər API-dən istifadəçi məlumatlarını gətirə bilərsiniz
+    // Nümunə olaraq, local data istifadə edirik
+    data = [...raw]; // raw dəyişəni faylda artıq təyin edilib
+    
+    // Statistikaları yenilə
+    updateStats();
+    // Cədvəli yenilə
+    renderTable();
+  } catch (error) {
+    console.error('Məlumatlar yüklənərkən xəta:', error);
+    alert('Məlumatlar yüklənərkən xəta baş verdi: ' + error.message);
+  }
+}
+
+function clearUserData() {
+  data = [];
+  document.querySelector('tbody').innerHTML = '';
+  document.getElementById('total').textContent = '–';
+  document.getElementById('blocked').textContent = '–';
+  document.getElementById('active').textContent = '–';
+  document.getElementById('blockedPct').textContent = '–';
+}
+
+function updateStats() {
+  const total = data.length;
+  const blocked = data.filter(user => user.status === 'Blocked').length;
+  const active = total - blocked;
+  const blockedPct = total > 0 ? ((blocked / total) * 100).toFixed(1) + '%' : '0%';
+
+  document.getElementById('total').textContent = total;
+  document.getElementById('blocked').textContent = blocked;
+  document.getElementById('active').textContent = active;
+  document.getElementById('blockedPct').textContent = blockedPct;
+}
+
+function renderTable() {
+  const tbody = document.querySelector('tbody');
+  tbody.innerHTML = '';
+  
+  const searchTerm = document.getElementById('q').value.toLowerCase();
+  const statusFilter = document.getElementById('status').value;
+  const roleFilter = document.getElementById('role').value;
+  
+  const filteredData = data.filter(user => {
+    const matchesSearch = user.name.toLowerCase().includes(searchTerm) || 
+                          user.username.toLowerCase().includes(searchTerm);
+    const matchesStatus = !statusFilter || user.status === statusFilter;
+    const matchesRole = !roleFilter || user.role === roleFilter;
+    
+    return matchesSearch && matchesStatus && matchesRole;
+  });
+  
+  filteredData.forEach((user, index) => {
+    const tr = document.createElement('tr');
+    
+    // Status çipi
+    const statusClass = user.status === 'Blocked' ? 'blocked' : 'active';
+    const statusText = user.status === 'Blocked' ? 'Bloklanmış' : 'Aktiv';
+    
+    // Şifrə sahəsi
+    const pwId = `pw-${user.user_id}`;
+    const pwField = `
+      <div class="pwbox">
+        <input type="password" id="${pwId}" value="********" disabled>
+        <span class="eye" onclick="togglePassword('${pwId}')">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+        </span>
+      </div>
+    `;
+    
+    tr.innerHTML = `
+      <td>${index + 1}</td>
+      <td>${user.name}</td>
+      <td>${user.username}</td>
+      <td>${user.role}</td>
+      <td><span class="chip ${statusClass}">${statusText}</span></td>
+      <td>${pwField}</td>
+      <td>
+        <button class="btn small" onclick="toggleStatus('${user.user_id}')">Statusu dəyiş</button>
+        <button class="btn small ghost" onclick="editUser('${user.user_id}')">Düzəliş et</button>
+      </td>
+    `;
+    
+    tbody.appendChild(tr);
+  });
+}
+
+function togglePassword(id) {
+  const input = document.getElementById(id);
+  if (input.type === 'password') {
+    input.type = 'text';
+  } else {
+    input.type = 'password';
+  }
+}
+
+function toggleStatus(userId) {
+  const user = data.find(u => u.user_id === userId);
+  if (user) {
+    user.status = user.status === 'Blocked' ? '' : 'Blocked';
+    
+    // Yerli saxlama yenilə
+    overrides[userId] = overrides[userId] || {};
+    overrides[userId].status = user.status;
+    saveOverrides(overrides);
+    
+    // UI yenilə
+    updateStats();
+    renderTable();
+  }
+}
+
+function editUser(userId) {
+  const user = data.find(u => u.user_id === userId);
+  if (user) {
+    const newRole = prompt('Yeni rol daxil edin:', user.role);
+    if (newRole !== null) {
+      user.role = newRole;
+      
+      // Yerli saxlama yenilə
+      overrides[userId] = overrides[userId] || {};
+      overrides[userId].role = newRole;
+      saveOverrides(overrides);
+      
+      // UI yenilə
+      renderTable();
+    }
+  }
+}
+
+// Süzgəc funksiyaları
+function setupFilters() {
+  document.getElementById('q').addEventListener('input', renderTable);
+  document.getElementById('status').addEventListener('change', renderTable);
+  document.getElementById('role').addEventListener('change', renderTable);
+  
+  document.getElementById('clear').addEventListener('click', () => {
+    document.getElementById('q').value = '';
+    document.getElementById('status').value = '';
+    document.getElementById('role').value = '';
+    renderTable();
+  });
+  
+  document.getElementById('resetLocal').addEventListener('click', () => {
+    if (confirm('Yerli saxlama təmizlənsin? Bütün düzəlişlər itiriləcək.')) {
+      localStorage.removeItem(STORAGE_KEY);
+      window.location.reload();
+    }
+  });
+  
+  document.getElementById('syncData').addEventListener('click', () => {
+    if (confirm('Yandex-dən məlumatları sinxronlaşdırmaq istədiyinizə əminsiniz?')) {
+      loadUserData();
+    }
+  });
+}
+
+// Səhifə yükləndikdə
+document.addEventListener('DOMContentLoaded', () => {
+  // Yandex OAuth ilə əlaqə
+  document.getElementById('yandexLoginBtn').addEventListener('click', yandexLogin);
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  
+  // Yandex auth statusunu yoxla
+  initYandexOAuth();
+  
+  // Süzgəcləri qur
+  setupFilters();
+  
+  // Yalnız əgər istifadəçi giriş etmişsə, məlumatları yüklə
+  if (getYandexToken()) {
+    const userInfo = getYandexUserInfo();
+    if (userInfo) {
+      showUserInfo(userInfo);
+      loadUserData();
+    } else {
+      fetchUserInfo();
+    }
+  }
+});
+
+// Demo məlumatları (fayldan)
+const raw = [ /* ... fayldakı bütün məlumatlar burada olacaq ... */ ];
+</script>
+</body>
+</html>
